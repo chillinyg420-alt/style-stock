@@ -343,7 +343,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     let salesPeriod = '';
     for (const f of found.sales) {
       const I = f.idx; const sub = salesSubIdx(f.rows, f.h);
-      const midC = sub['중분류'], smC = sub['소분류'];
+      const midC = sub['중분류'], smC = sub['소분류'], bgC = sub['대분류'];
       const p = f.meta.find(m => m.includes('기간')); if (p && !salesPeriod) salesPeriod = p.replace(/.*기간\s*:\s*/, '');
       const qC = I['수량(합계)'] !== undefined ? I['수량(합계)'] : I['수량(매장)'];
       for (let i = f.h + 1; i < f.rows.length; i++) {
@@ -353,7 +353,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
         const k = K(store, st, r[I['컬러']]);
         sales[k] = (sales[k] || 0) + n(r[qC]);
         if (!salesKeys[k]) salesKeys[k] = { store, style: st, color: s(r[I['컬러']]) };
-        setInfo(st, r[I['컬러']], { brand: s(r[I['브랜드']]), item: s(r[I['상품']]), mid: midC !== undefined ? s(r[midC]) : '', small: smC !== undefined ? s(r[smC]) : '' });
+        setInfo(st, r[I['컬러']], { brand: s(r[I['브랜드']]), item: s(r[I['상품']]), big: bgC !== undefined ? s(r[bgC]) : '', mid: midC !== undefined ? s(r[midC]) : '', small: smC !== undefined ? s(r[smC]) : '' });
       }
     }
 
@@ -375,7 +375,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
         const k = K(st, co);
         if (d && (!inDate[k] || d > inDate[k])) inDate[k] = d;
         if (d && fstore) inDateStore[K(fstore, st, co)] = d;
-        setInfo(st, co, { brand: s(r[I['브랜드']]), item: s(r[I['상품']]), mid: s(r[I['중분류']]), small: I['소분류'] !== undefined ? s(r[I['소분류']]) : '' });
+        setInfo(st, co, { brand: s(r[I['브랜드']]), item: s(r[I['상품']]), big: I['대분류'] !== undefined ? s(r[I['대분류']]) : '', mid: s(r[I['중분류']]), small: I['소분류'] !== undefined ? s(r[I['소분류']]) : '' });
       }
     }
 
@@ -407,7 +407,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       const c = card[ik];
       rows.push({
         store: b.store, year: d ? +d.slice(0, 4) : '', month: d ? +d.slice(5, 7) : '',
-        mid: inf.mid || '', small: inf.small || '', brand: inf.brand || '', item: inf.item || '', style: b.style, color: b.color,
+        big: inf.big || '', mid: inf.mid || '', small: inf.small || '', brand: inf.brand || '', item: inf.item || '', style: b.style, color: b.color,
         list: c ? c.list : '', sale: c ? c.sale : '', rate: c ? c.rate : '',
         qty: k in sales ? sales[k] : '', wh: ik in wh ? wh[ik] : '',
         total: b.total, sizes: b.sizes,
@@ -479,7 +479,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
           if (!(ps > 0) || stTot(M, ik) > 0) continue;   // 상대매장 판매 있고 내 매장 재고 0
           const [stylePart, colorPart] = ik.split('\u0001');
           const inf = info[ik] || {}, c = card[ik];
-          const base = { mid: inf.mid || '', small: inf.small || '', brand: inf.brand || '', item: inf.item || '',
+          const base = { big: inf.big || '', mid: inf.mid || '', small: inf.small || '', brand: inf.brand || '', item: inf.item || '',
             style: inf.style || stylePart, color: inf.color || colorPart,
             list: c ? c.list : '', sale: c ? c.sale : '', rate: c ? c.rate : '' };
           // 상대매장 행: 판매 또는 재고가 있는 매장만, 판매수량↓ → 재고↓
@@ -498,10 +498,10 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       }
     }
     const showCard = has.card;
-    const head = ['점', '년', '월', '중분류', '소분류', '브랜드', '상품', '스타일', '컬러']
+    const head = ['점', '년', '월', '대분류', '중분류', '소분류', '브랜드', '상품', '스타일', '컬러']
       .concat(showCard ? ['정상가', '판매가', '감가율'] : [])
       .concat(['판매수량', '창고', '합계']).concat(sizes);
-    const aoa = rows.map(r => [r.store, r.year, r.month, r.mid, r.small, r.brand, r.item, r.style, r.color]
+    const aoa = rows.map(r => [r.store, r.year, r.month, r.big, r.mid, r.small, r.brand, r.item, r.style, r.color]
       .concat(showCard ? [r.list, r.sale, r.rate] : [])
       .concat([r.qty, r.wh, r.total]).concat(sizes.map(z => r.sizes[z] || '')));
 
@@ -509,6 +509,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     const st = {
       rows: rows.length, rowsBefore: totalBefore, stores: new Set(rows.map(r => r.store)).size,
       ymFill: rows.filter(r => r.year !== '').length,
+      bigFill: rows.filter(r => r.big).length,
       midFill: rows.filter(r => r.mid).length,
       smallFill: rows.filter(r => r.small).length,
       cardFill: rows.filter(r => r.sale !== '').length,
@@ -572,7 +573,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
             const inf = info[K(st, co)] || (st2 ? info[K(st2, co)] : null) || {};
             rows.push({ store: M, verdict,
               brand: s(g(r, 'brand')) || inf.brand || '', item: s(g(r, 'item')) || inf.item || '', style: st, color: co,
-              price: n(g(r, 'price')) || '', big: s(g(r, 'big')), mid: s(g(r, 'mid')) || inf.mid || '', small: s(g(r, 'small')) || inf.small || '',
+              price: n(g(r, 'price')) || '', big: s(g(r, 'big')) || inf.big || '', mid: s(g(r, 'mid')) || inf.mid || '', small: s(g(r, 'small')) || inf.small || '',
               wh: has.wh ? w : '', other: has.sales ? o : '', myQty: has.sales ? qOf(saBy, M) : '', pr });
           }
         }
@@ -623,7 +624,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       sum:   ['843C0B', 'F8CBAD'],  // 합계
       size:  ['C55A11', '3B3838'],  // 사이즈 (데이터는 어두운 배경 + 흰 글씨)
     };
-    const grp = h => ['점', '년', '월', '중분류', '소분류'].includes(h) ? 'key'
+    const grp = h => ['점', '년', '월', '대분류', '중분류', '소분류'].includes(h) ? 'key'
       : ['브랜드', '상품', '스타일', '컬러'].includes(h) ? 'info'
       : ['정상가', '판매가', '감가율'].includes(h) ? 'price'
       : h === '판매수량' ? 'sales' : h === '창고' ? 'wh' : h === '합계' ? 'sum' : 'size';
@@ -658,7 +659,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
 
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 1, c: 1 }, e: { r: totalRows + 1, c: W } }) };
     ws['!cols'] = [{ wch: 2 }].concat(res.head.map((h, i) =>
-      ({ wch: h === '점' ? 18 : h === '상품' ? 26 : h === '컬러' ? 18 : h === '스타일' ? 14 : h === '브랜드' ? 13 : h === '중분류' ? 12 : h === '소분류' ? 13 : i >= firstSum - (res.showCard ? 3 : 0) && i < firstSum + 3 ? 8 : (i <= 2 ? 6 : 5) })));
+      ({ wch: h === '점' ? 18 : h === '상품' ? 26 : h === '컬러' ? 18 : h === '스타일' ? 14 : h === '브랜드' ? 13 : h === '대분류' ? 9 : h === '중분류' ? 12 : h === '소분류' ? 13 : i >= firstSum - (res.showCard ? 3 : 0) && i < firstSum + 3 ? 8 : (i <= 2 ? 6 : 5) })));
     return ws;
   }
 
@@ -776,11 +777,11 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
   // 초록 버튼: 타매장 판매 · 내 재고없음 — 내 매장 행 아래 상대매장 행(점별)
   function toZeroFile(XLSX, res) {
     const rows = res.zeroStockRows, C = res.showCard, S = res.peerOn, W = res.has.wh;
-    const head = ['내 매장', '점', '구분', '중분류', '소분류', '브랜드', '상품', '스타일', '컬러'].concat(C ? ['정상가', '판매가', '감가율'] : [])
+    const head = ['내 매장', '점', '구분', '대분류', '중분류', '소분류', '브랜드', '상품', '스타일', '컬러'].concat(C ? ['정상가', '판매가', '감가율'] : [])
       .concat(['판매수량'], S ? ['재고'] : [], ['상대매장 판매 합계'], W ? ['창고'] : []);
-    const kinds = ['store', 'text', 'kind', 'ctext', 'text', 'text', 'text', 'text', 'text'].concat(C ? ['price', 'price', 'rate'] : [])
+    const kinds = ['store', 'text', 'kind', 'ctext', 'ctext', 'text', 'text', 'text', 'text', 'text'].concat(C ? ['price', 'price', 'rate'] : [])
       .concat(['sales'], S ? ['num'] : [], ['psum'], W ? ['wh'] : []);
-    const aoa = rows.map(x => [x.my, x.store, x.kind, x.mid, x.small, x.brand, x.item, x.style, x.color].concat(C ? [x.list, x.sale, x.rate] : [])
+    const aoa = rows.map(x => [x.my, x.store, x.kind, x.big, x.mid, x.small, x.brand, x.item, x.style, x.color].concat(C ? [x.list, x.sale, x.rate] : [])
       .concat([x.qty], S ? [x.stock] : [], [x.peerQty], W ? [x.wh] : []));
     const fill = rows.map(x => x.kind === '내 매장' ? 'DDEBF7' : '');
     return toTable(XLSX, head, kinds, aoa, '타매장판매_내재고없음', 3, fill);
@@ -811,7 +812,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
   const SLOT_DESC={
     store:'합계·사이즈별 재고 · ①② 중 하나 필수',
     barcode:'인쇄매수 = 현재재고 · ①② 중 하나 필수 (둘 다 넣으면 ① 우선)',
-    wh:'창고 열',sales:'판매수량 열 (+중분류·소분류)',size:'년·월 열 (+중분류·소분류)',card:'정상가·판매가·감가율 열',catalog:'대조할 상품 범위 — 양식 무관, 스타일 열 자동 인식 (보라색 버튼)'
+    wh:'창고 열',sales:'판매수량 열 (+대·중·소분류)',size:'년·월 열 (+대·중·소분류)',card:'정상가·판매가·감가율 열',catalog:'대조할 상품 범위 — 양식 무관, 스타일 열 자동 인식 (보라색 버튼)'
   };
   const STORE_LIST=['FH 대구동성로중앙점','GS 대구동성로중앙점','KM 대구월배이마트점','KM 대구이시아폴리스점','KM 성서홈플러스점','KM 율하롯데아울렛점','MS 대구중앙로역점','SE 경산스타필드마켓점','SE 대구롯데점','SE 대구이시아폴리스점','SP 대구동성로점','ST 구미롯데마트점','ST 구미원평점','ST 구미인동점','ST 김천롯데마트점','ST 대구성서점','ST 대구신매점','ST 대구월배점','ST 대구칠곡점','ST 대구현대아울렛점','ST 성서홈플러스점','ST 율하롯데아울렛점'];
   let files=[]; // {name, rows, type}
@@ -902,7 +903,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     const a=document.createElement('a'); a.href=url; a.download=fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
     const S=r.stats, P=x=>S.rows?Math.round(x/S.rows*100):0;
     const k=[['행 수',S.rows.toLocaleString(),null],['매장',S.stores+'곳',null],['재고 합계',S.stockSum.toLocaleString(),null],['판매수량 합계',r.has.sales?S.qtySum.toLocaleString():'—',null],
-      ['년월 채움',r.has.size?P(S.ymFill)+'%':'미첨부',r.has.size?P(S.ymFill):null],['중분류 채움',P(S.midFill)+'%',P(S.midFill)],['소분류 채움',P(S.smallFill)+'%',P(S.smallFill)],['창고 채움',r.has.wh?P(S.whFill)+'%':'미첨부',r.has.wh?P(S.whFill):null],['판매가 채움',r.has.card?P(S.cardFill)+'%':'미첨부',r.has.card?P(S.cardFill):null]];
+      ['년월 채움',r.has.size?P(S.ymFill)+'%':'미첨부',r.has.size?P(S.ymFill):null],['대분류 채움',P(S.bigFill)+'%',P(S.bigFill)],['중분류 채움',P(S.midFill)+'%',P(S.midFill)],['소분류 채움',P(S.smallFill)+'%',P(S.smallFill)],['창고 채움',r.has.wh?P(S.whFill)+'%':'미첨부',r.has.wh?P(S.whFill):null],['판매가 채움',r.has.card?P(S.cardFill)+'%':'미첨부',r.has.card?P(S.cardFill):null]];
     $('kpi').innerHTML=k.map(([a,b,p])=>`<div><small>${a}</small><b>${b}</b>${p!==null?`<div class="bar"><i style="width:${p}%"></i></div>`:''}</div>`).join('');
     const w=[];
     if(fd) w.push(`출력 범위: ${fd} → 전체 ${S.rowsBefore.toLocaleString()}행 중 ${S.rows.toLocaleString()}행 출력`);
