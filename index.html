@@ -599,6 +599,19 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       tot[c + 1] = t;
     }
     const ws = XLSX.utils.aoa_to_sheet([tot].concat(body));
+    // 수식: 합계 열 = 사이즈 칸 합, 1행 = 보이는 행 합계(행 삭제·필터·수량 수정 시 자동 반영)
+    const lastRow = res.aoa.length + 2, L = i => XLSX.utils.encode_col(i + 1);
+    const sIdx = res.head.indexOf('합계'), fz = sIdx >= 0 ? sIdx + 1 : -1;
+    if (sIdx >= 0 && fz < W) {
+      for (let r = 3; r <= lastRow; r++) {
+        const a = L(sIdx) + r, v = ws[a] ? +ws[a].v || 0 : 0;
+        ws[a] = { t: 'n', v, f: `SUM(${L(fz)}${r}:${L(W - 1)}${r})` };
+      }
+    }
+    for (let c = firstSum; c < W; c++) {
+      if (res.head[c] === '창고' || lastRow < 3) continue;
+      ws[L(c) + '1'] = { t: 'n', v: tot[c + 1] || 0, f: `SUBTOTAL(109,${L(c)}3:${L(c)}${lastRow})` };
+    }
 
     // ── 셀 서식 (원본 양식 261117 기준 색 구성, xlsx-js-style 형식) ──
     const C = {
@@ -676,6 +689,13 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       return a === b && colStyle[L] ? `${all} style="${colStyle[L]}"` : all;
     });
     xml = xml.replace('<row r="1"', '<row r="1" s="0" customFormat="1"');
+    const iS = res.head.indexOf('스타일'), iC = res.head.indexOf('컬러');
+    if (iS >= 0 && iC >= 0 && res.aoa.length) {
+      const cS = XLSX.utils.encode_col(iS + 1), cC = XLSX.utils.encode_col(iC + 1);
+      const rng = `B3:${XLSX.utils.encode_col(res.head.length)}${res.aoa.length + 2}`;
+      const cf2 = `<conditionalFormatting sqref="${rng}"><cfRule type="expression" dxfId="1" priority="2"><formula>OR($${cS}3&lt;&gt;$${cS}2,$${cC}3&lt;&gt;$${cC}2)</formula></cfRule></conditionalFormatting>`;
+      xml = /<autoFilter [^>]*\/>/.test(xml) ? xml.replace(/(<autoFilter [^>]*\/>)/, '$1' + cf2) : xml.replace('</sheetData>', '</sheetData>' + cf2);
+    }
     if (res.firstSizeCol > 0) {
       const tl = XLSX.utils.encode_cell({ r: 2, c: res.firstSizeCol });
       const br = XLSX.utils.encode_cell({ r: res.aoa.length + 1, c: res.head.length });
@@ -683,7 +703,12 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
       xml = /<autoFilter [^>]*\/>/.test(xml) ? xml.replace(/(<autoFilter [^>]*\/>)/, '$1' + cf) : xml.replace('</sheetData>', '</sheetData>' + cf);
       const se = XLSX.CFB.find(cfb, '/xl/styles.xml');
       let sx = new TextDecoder().decode(se.content);
-      const dxf = '<dxfs count="1"><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFE699"/></patternFill></fill></dxf></dxfs>';
+      se.content = new TextEncoder().encode(sx);
+    }
+    {   // 조건부 서식 모양: 0 = 빈 사이즈 칸 노란색, 1 = 상품 구분선(진회색 위쪽 선)
+      const se = XLSX.CFB.find(cfb, '/xl/styles.xml');
+      let sx = new TextDecoder().decode(se.content);
+      const dxf = '<dxfs count="2"><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFE699"/></patternFill></fill></dxf><dxf><border><top style="thin"><color rgb="FF262626"/></top></border></dxf></dxfs>';
       sx = sx.replace(/<dxfs count="0"\s*\/>|<dxfs[^>]*>[\s\S]*?<\/dxfs>/, dxf);
       if (sx.indexOf('<dxfs') < 0) sx = sx.replace('<tableStyles', dxf + '<tableStyles');
       se.content = new TextEncoder().encode(sx);
